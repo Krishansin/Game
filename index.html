@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>LEVEL-2 Football Engine</title>
+
+<style>
+body{
+margin:0;
+background:#0b6623;
+overflow:hidden;
+font-family:Arial;
+color:white;
+}
+
+canvas{
+display:block;
+margin:auto;
+background:#1e8f3a;
+}
+
+#hud{
+position:absolute;
+top:10px;
+width:100%;
+text-align:center;
+font-size:22px;
+}
+
+#commentary{
+position:absolute;
+bottom:10px;
+width:100%;
+text-align:center;
+font-size:20px;
+color:yellow;
+}
+</style>
+</head>
+
+<body>
+
+<div id="hud">
+⏱ <span id="time">120</span>
+&nbsp;&nbsp;
+🔵 <span id="bs">0</span> : <span id="rs">0</span> 🔴
+</div>
+
+<canvas id="game" width="900" height="500"></canvas>
+<div id="commentary">Kick Off!</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+/* ---------- SETTINGS ---------- */
+let difficulty="easy"; // change to hard
+let aiSpeed = difficulty==="easy"?0.01:0.02;
+
+/* ---------- TIMER ---------- */
+let time=120;
+setInterval(()=>{
+if(time>0){
+time--;
+document.getElementById("time").innerText=time;
+}
+},1000);
+
+/* ---------- COMMENTARY ---------- */
+function say(text){
+document.getElementById("commentary").innerText=text;
+setTimeout(()=>{document.getElementById("commentary").innerText="";},2000);
+}
+
+/* ---------- PLAYER ---------- */
+class Player{
+constructor(x,y,color,num){
+this.x=x;
+this.y=y;
+this.homeX=x;
+this.homeY=y;
+this.color=color;
+this.num=num;
+this.stamina=100;
+}
+
+draw(){
+ctx.beginPath();
+ctx.fillStyle=this.color;
+ctx.arc(this.x,this.y,12,0,Math.PI*2);
+ctx.fill();
+
+ctx.fillStyle="white";
+ctx.font="10px Arial";
+ctx.fillText(this.num,this.x-3,this.y+3);
+
+/* stamina bar */
+ctx.fillStyle="lime";
+ctx.fillRect(this.x-10,this.y-18,this.stamina/5,3);
+}
+}
+
+/* ---------- BALL ---------- */
+let ball={x:450,y:250,vx:0,vy:0};
+
+/* ---------- FORMATION 2-2-1 ---------- */
+let blue=[
+new Player(150,120,"blue",1),
+new Player(150,380,"blue",2),
+new Player(300,180,"blue",3),
+new Player(300,320,"blue",4),
+new Player(80,250,"cyan",5)
+];
+
+let red=[
+new Player(750,120,"red",6),
+new Player(750,380,"red",7),
+new Player(600,180,"red",8),
+new Player(600,320,"red",9),
+new Player(820,250,"orange",10)
+];
+
+let blueControl=0;
+let scoreB=0;
+let scoreR=0;
+
+/* ---------- INPUT ---------- */
+let keys={};
+addEventListener("keydown",e=>{
+keys[e.key]=true;
+
+if(e.key==="Tab"){
+e.preventDefault();
+blueControl=(blueControl+1)%5;
+say("Player Switched");
+}
+});
+addEventListener("keyup",e=>keys[e.key]=false);
+
+/* ---------- PASS SYSTEM ---------- */
+function passBall(team){
+let nearest=null;
+let d=9999;
+
+team.forEach(p=>{
+let dist=Math.hypot(p.x-ball.x,p.y-ball.y);
+if(dist<d && p!==team[blueControl]){
+d=dist;
+nearest=p;
+}
+});
+
+if(nearest){
+ball.vx=(nearest.x-ball.x)*0.2;
+ball.vy=(nearest.y-ball.y)*0.2;
+say("Nice Pass!");
+}
+}
+
+/* ---------- CONTROL ---------- */
+function control(p){
+
+if(keys["ArrowUp"]) p.y-=3;
+if(keys["ArrowDown"]) p.y+=3;
+if(keys["ArrowLeft"]) p.x-=3;
+if(keys["ArrowRight"]) p.x+=3;
+
+/* stamina drain */
+if(keys["ArrowUp"]||keys["ArrowDown"]||
+keys["ArrowLeft"]||keys["ArrowRight"])
+p.stamina=Math.max(0,p.stamina-0.05);
+else
+p.stamina=Math.min(100,p.stamina+0.03);
+
+/* shoot */
+if(keys[" "]){
+let dx=ball.x-p.x;
+let dy=ball.y-p.y;
+if(Math.hypot(dx,dy)<25){
+ball.vx=dx*0.6;
+ball.vy=dy*0.6;
+say("SHOT!");
+}
+}
+
+/* pass */
+if(keys["p"]) passBall(blue);
+}
+
+/* ---------- AI POSITIONING ---------- */
+function ai(team){
+team.forEach(p=>{
+let tx=p.homeX+(ball.x-450)*0.2;
+let ty=p.homeY+(ball.y-250)*0.2;
+
+p.x+=(tx-p.x)*aiSpeed;
+p.y+=(ty-p.y)*aiSpeed;
+});
+}
+
+/* ---------- OFFSIDE (BASIC) ---------- */
+function checkOffside(){
+let striker=blue[0];
+if(striker.x>750){
+say("OFFSIDE!");
+reset();
+}
+}
+
+/* ---------- BALL ---------- */
+function updateBall(){
+ball.x+=ball.vx;
+ball.y+=ball.vy;
+
+ball.vx*=0.98;
+ball.vy*=0.98;
+
+if(ball.y<0||ball.y>500) ball.vy*=-1;
+
+if(ball.x<10){
+scoreR++;
+goalEvent("RED SCORES!");
+}
+if(ball.x>890){
+scoreB++;
+goalEvent("BLUE SCORES!");
+}
+}
+
+/* ---------- GOAL REPLAY ---------- */
+function goalEvent(text){
+say(text);
+document.getElementById("bs").innerText=scoreB;
+document.getElementById("rs").innerText=scoreR;
+
+/* slow motion */
+ball.vx=0;
+ball.vy=0;
+
+setTimeout(reset,2000);
+}
+
+/* ---------- RESET ---------- */
+function reset(){
+ball.x=450;
+ball.y=250;
+}
+
+/* ---------- DRAW FIELD ---------- */
+function field(){
+ctx.fillStyle="#1e8f3a";
+ctx.fillRect(0,0,900,500);
+
+ctx.strokeStyle="white";
+ctx.beginPath();
+ctx.moveTo(450,0);
+ctx.lineTo(450,500);
+ctx.stroke();
+
+ctx.beginPath();
+ctx.arc(450,250,70,0,Math.PI*2);
+ctx.stroke();
+}
+
+/* ---------- LOOP ---------- */
+function loop(){
+
+field();
+
+control(blue[blueControl]);
+ai(red);
+
+checkOffside();
+updateBall();
+
+[...blue,...red].forEach(p=>p.draw());
+
+ctx.beginPath();
+ctx.fillStyle="white";
+ctx.arc(ball.x,ball.y,8,0,Math.PI*2);
+ctx.fill();
+
+requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
