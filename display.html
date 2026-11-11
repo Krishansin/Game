@@ -1,0 +1,216 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Student Records</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            padding: 25px 15px;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            text-align: center;
+            color: #1e40af;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        a, button {
+            background: #2563eb;
+            color: white;
+            padding: 10px 15px;
+            text-decoration: none;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 12px;
+            text-align: center;
+        }
+
+        th {
+            background: #2563eb;
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background: #f8fafc;
+        }
+
+        #status {
+            text-align: center;
+            margin: 20px 0;
+            color: #475569;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Student Records</h2>
+
+    <div class="topbar">
+
+        <a href="index.html">+ Add Student</a>
+
+        <button id="refreshBtn">
+            Refresh Records
+        </button>
+
+    </div>
+
+    <div id="status">Loading records...</div>
+
+    <div class="table-wrapper">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Roll</th>
+                    <th>Name</th>
+                    <th>Percentage</th>
+                    <th>Date of Birth</th>
+                </tr>
+            </thead>
+
+            <tbody id="studentTable"></tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<script type="module">
+
+import { createClient }
+from "https://esm.sh/@supabase/supabase-js@2";
+
+import {
+    SUPABASE_URL,
+    SUPABASE_KEY
+} from "./config.js";
+
+const supabase = createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+const table = document.getElementById("studentTable");
+const status = document.getElementById("status");
+
+async function loadStudents() {
+
+    status.textContent = "Loading records...";
+    table.replaceChildren();
+
+    try {
+
+        const { data, error } = await supabase
+            .from("student")
+            .select("Roll, Name, per, DOB")
+            .order("id", { ascending: true });
+
+        if (error) {
+            throw error;
+        }
+
+        if (!data || data.length === 0) {
+
+            status.textContent = "No student records found.";
+            return;
+
+        }
+
+        data.forEach(student => {
+
+            const row = document.createElement("tr");
+
+            [
+                student.Roll,
+                student.Name,
+                student.per,
+                student.DOB
+            ].forEach(value => {
+
+                const cell = document.createElement("td");
+
+                cell.textContent = value ?? "";
+
+                row.appendChild(cell);
+
+            });
+
+            table.appendChild(row);
+
+        });
+
+        status.textContent =
+            "Total Student Records: " + data.length;
+
+    } catch (error) {
+
+        status.textContent = "Error: " + error.message;
+
+    }
+
+}
+
+document.getElementById("refreshBtn")
+    .addEventListener("click", loadStudents);
+
+loadStudents();
+
+</script>
+
+</body>
+</html>
